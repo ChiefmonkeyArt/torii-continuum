@@ -39,6 +39,9 @@ export const ERROR_CODES = Object.freeze({
   PROVIDER_DISABLED: 'provider_disabled',
   UPSTREAM_BAD_JSON: 'upstream_bad_json',
   BUDGET_EXHAUSTED: 'budget_exhausted',
+  // The caller's own max_sats would be exceeded (adr-agent-loop.md). Not
+  // retryable: nothing was sent.
+  SATS_CAP_REACHED: 'sats_cap_reached',
   // An image turn with no model that accepts images (adr-one-assistant-bar §5).
   NO_VISION_MODEL: 'no_vision_model',
 });

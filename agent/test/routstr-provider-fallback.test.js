@@ -260,3 +260,29 @@ test('x_cashu payments are also limited to the provider\'s mints', async () => {
     assert.equal(t.calls[0].cashu, token);
   } finally { await t.done(); }
 });
+
+test('max_sats is one hard allowance across every failover, refused before payment', async () => {
+  const catalog = [prov(A, ['m']), prov(B, ['m'])]; // no pricing: 10 sats each
+  const provider = url => url.startsWith(A) ? json({}, 500) : sse('ok');
+  for (const [max_sats, bases, ok, charged] of [[9, [], false, 0], [15, [A], false, 10], [20, [A, B], true, 15]]) {
+    const t = await setup({ catalog, provider });
+    try {
+      const r = await ask(t.r, { max_sats });
+      assert.deepEqual(t.calls.map(c => c.base), bases, `cap ${max_sats}`);
+      assert.equal(t.pay.sent.length, bases.length);
+      assert.equal(r.ok, ok);
+      if (!ok) assert.equal(r.code, 'sats_cap_reached');
+      // A's failure counts in full (10); B's 5-sat refund is known (5).
+      assert.equal(r.sats_charged, charged);
+      assert.ok(r.sats_charged <= max_sats);
+    } finally { await t.done(); }
+  }
+});
+
+test('an unreadable max_sats allows nothing', async () => {
+  const t = await setup({ catalog: [prov(A, ['m'])], provider: () => sse('ok') });
+  try {
+    assert.equal((await ask(t.r, { max_sats: NaN })).code, 'sats_cap_reached');
+    assert.equal(t.pay.sent.length, 0);
+  } finally { await t.done(); }
+});

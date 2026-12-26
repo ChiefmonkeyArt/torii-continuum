@@ -676,6 +676,12 @@ export async function chat({ message, context, attachments, history, onEvent }) 
     ...(onEvent ? { stream: true } : {}) }, { timeoutMs: CHAT_CLIENT_TIMEOUT_MS, onEvent });
 }
 
+// ─── Jobs (docs/adr-agent-loop.md) ───────────────────────────
+export const startJob = (body) => req('POST', '/api/jobs', body);
+export const listJobs = () => req('GET', '/api/jobs');
+export const getJob = (id) => req('GET', `/api/jobs/${encodeURIComponent(id)}`);
+export const stopJob = (id) => req('POST', `/api/jobs/${encodeURIComponent(id)}/stop`);
+
 // ─── Sessions (OWNER-UI-1) ────────────────────────────────────
 //
 // Server-side sealed sessions. The client NIP-44-seals each session's messages

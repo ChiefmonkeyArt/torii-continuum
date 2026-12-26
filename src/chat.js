@@ -18,7 +18,7 @@
  */
 
 import { chat as agentChat, isAgentConfigured, getStoredToken, authEpochNow, listSessions, readSession, saveSession, deleteSession } from './data/agent.js';
-import { hydrateFromServer } from './data/store.js';
+import { hydrateFromServer, getProject } from './data/store.js';
 import { isSessionLive } from './auth.js';
 import { currentRoute } from './router.js';
 import { buildHistory } from './chat-history.js';
@@ -27,8 +27,10 @@ import { clampInputHeight, inputShouldScroll, reserveSpaceFor } from './chat-lay
 import { sealSession, unsealSession } from './session-crypto.js';
 import { createSessionLibrary, historyTitle } from './session-library.js';
 import { phaseLabel, timingLabel } from './chat-stream.js';
+import { createJobCard } from './agent-job.js';
 import { ACCEPT, readFile, checkAdd, attachedLine, toPayload } from './chat-attachments.js';
 
+let jobBtn, jobCard;
 let logEl, inputEl, sendBtn, attachBtn, fileEl, chipsEl, toggleEl, dockEl;
 // Images/files waiting to go with the next message ("+", ADR §4).
 let pending = [];
@@ -147,11 +149,13 @@ export function mountChat(root) {
   dockEl.innerHTML = `
     <div class="chat-save-status" role="status" hidden></div>
     <div class="chat-log" role="log" aria-live="polite"></div>
+    <div class="chat-job" hidden></div>
     <div class="chat-attachments" hidden></div>
     <div class="chat-input-row">
       <button class="chat-attach" type="button" aria-label="Add images or files" title="Add images or files">+</button>
       <input class="chat-file" type="file" multiple hidden tabindex="-1" aria-hidden="true">
       <textarea class="chat-input" placeholder="Ask Continuum anything…" rows="1" aria-label="Chat input"></textarea>
+      <button class="chat-job-btn" type="button" title="Do this as a job in this project" hidden>Job</button>
       <button class="chat-send" type="button">Send</button>
       <button class="chat-toggle" type="button" aria-label="Toggle chat">▲</button>
     </div>
@@ -161,6 +165,9 @@ export function mountChat(root) {
   logEl = dockEl.querySelector('.chat-log');
   inputEl = dockEl.querySelector('.chat-input');
   sendBtn = dockEl.querySelector('.chat-send');
+  jobBtn = dockEl.querySelector('.chat-job-btn');
+  jobCard = createJobCard(dockEl.querySelector('.chat-job'), { onResize: reserveSpace });
+  jobBtn.addEventListener('click', proposeJob);
   attachBtn = dockEl.querySelector('.chat-attach');
   fileEl = dockEl.querySelector('.chat-file');
   chipsEl = dockEl.querySelector('.chat-attachments');
@@ -197,6 +204,7 @@ export function mountChat(root) {
   updatePlaceholder();
   autosize();
   reserveSpace();
+  if (isSessionLive()) void jobCard.resume();
 
   // Sign-out clears the persisted chat log, but this tab still holds it in
   // memory — so without this the previous owner's conversation was still on
@@ -204,6 +212,8 @@ export function mountChat(root) {
   document.addEventListener('continuum:session-changed', () => {
     if (!isSessionLive()) resetThreads();
     else void hydrateServerSessions();
+    jobCard.close();
+    if (isSessionLive()) void jobCard.resume();
     updatePlaceholder();
   });
 }
@@ -229,9 +239,19 @@ export function resetThreads() {
 // the "(mock responses)" qualifier would be a lie.
 function updatePlaceholder() {
   if (!inputEl) return;
+  if (jobBtn) jobBtn.hidden = !isSessionLive() || !buildContext().projectSlug;
   inputEl.placeholder = thinking ? 'Reply in progress…' : !isSessionLive() && mockRepliesAllowed()
     ? 'Ask Continuum anything… (mock responses)'
     : 'Ask Continuum anything…'; // one bar, one wording everywhere (adr-one-assistant-bar)
+}
+
+// Hand the typed text to the job card instead of the chat (adr-agent-loop).
+function proposeJob() {
+  const goal = inputEl.value.trim();
+  if (!goal) { inputEl.placeholder = 'Type what you want done, then press Job'; inputEl.focus(); return; }
+  const ctx = buildContext();
+  jobCard.propose({ goal, project: ctx.projectSlug, label: getProject(ctx.projectSlug)?.content.name || ctx.projectSlug,
+    onStarted: () => { inputEl.value = ''; autosize(); } });
 }
 
 // Auto-grow the textarea with its content up to a sensible max, then let it

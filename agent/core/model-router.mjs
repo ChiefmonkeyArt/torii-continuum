@@ -157,7 +157,7 @@ export function createModelRouter({ routstr, ollama, cfg, log, now }) {
         if (second.ok) {
           // Tell the caller this reply came from the free local model after a
           // paid-provider failure, so the UI can be honest about provenance.
-          return withProvider({ ...second, fell_back_from: 'routstr', fallback_code: first.code || null }, 'ollama');
+          return withProvider({ ...second, fell_back_from: 'routstr', fallback_code: first.code || null, sats_charged: first.sats_charged || 0 }, 'ollama');
         }
         // Both failed. Keep BOTH structured codes; report the primary's code
         // since that's the failure the operator needs to fix.
@@ -167,6 +167,7 @@ export function createModelRouter({ routstr, ollama, cfg, log, now }) {
           reason: sanitizeReason(`routstr: ${first.reason}; ollama: ${second.reason}`, 300),
           routstr_code: first.code || null,
           ollama_code: second.code || null,
+          sats_charged: first.sats_charged || 0,
           retryable: false,
         }, 'both');
       }

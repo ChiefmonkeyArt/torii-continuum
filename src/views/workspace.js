@@ -72,7 +72,9 @@ export function renderWorkspace(mount, { id, project = null }) {
         panelToggle.setAttribute('aria-expanded', String(expanded));
         panelToggle.textContent = expanded ? 'Hide project details' : 'Project details';
       } });
+    let shown;
     const show = (name) => {
+      shown = name;
       clear(contents);
       for (const button of tabs.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.textContent === name));
       if (name === 'Tasks') contents.append(renderTodos(project, store, { onRefresh: () => show('Tasks') }));
@@ -95,6 +97,11 @@ export function renderWorkspace(mount, { id, project = null }) {
     panel.append(panelToggle, tabs, contents);
     split.append(panel);
     show('Context');
+    // Redraw when the assistant changes this project, never under someone typing.
+    const off = store.subscribe(() => {
+      if (!root.isConnected) return off();
+      if ((shown === 'Context' || shown === 'Tasks') && !contents.contains(document.activeElement)) show(shown);
+    });
   }
   void (async () => {
     // A brand-new UUID needs no history lookup. Existing sessions load privately.

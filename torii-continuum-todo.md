@@ -1,5 +1,12 @@
 # Torii Continuum — Master TODO
 
+## v0.2.220-alpha: multi-step jobs
+
+- [x] Job loop with code-tested checks, a sats limit in the payment path, Stop, encrypted records (simulated replies only).
+- [ ] Owner review of the Job card and `docs/adr-agent-loop.md`, then merge, tag and deploy.
+- [ ] Small live trial with real sats, only with the owner's go-ahead.
+- [ ] Next: learning loop (reflect on job records, owner approves lessons, retire those that don't help). Then schedules, then a sandbox.
+
 ## v0.2.219-alpha
 
 - [x] Reproduce and test selected-model route continuity, restart, bounded minimums and over-cap refusal using simulated payments.

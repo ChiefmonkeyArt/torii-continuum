@@ -1,5 +1,9 @@
 # Continuum — Session Handover
 
+## v0.2.220-alpha: multi-step jobs (2026-12-26, in review, not deployed)
+
+Rollback `v0.2.219-alpha`. `docs/adr-agent-loop.md` (Proposed). `agent/lib/agent-jobs.mjs` (loop, limits, `agent_jobs` record in the secret store), `agent/lib/agent-tools.mjs` (tools and checks), `/api/jobs*` routes. `routstr.chat` takes `max_sats` and returns `sats_charged`, an upper bound that the router carries through a local fallback. UI: `src/agent-job.js`, mounted by `src/chat.js`; the workspace panel redraws on store changes. Tests: `agent/test/agent-jobs*.test.js`, the `max_sats` cases in `routstr-provider-fallback.test.js`, `src/agent-job.test.js`. No live paid job has been run.
+
 ## DeepSeek route continuity
 
 Rollback: `v0.2.218-alpha`. The [read-only VPS incident](https://github.com/ChiefmonkeyArt/torii-quest/actions/runs/44755333547) distinguishes the successful 13:44 reply from the 14:36 rejection. The new receipt learns from successful eligible chats, not from a catalog listing. Leave wallet claims and the separate signer/history guard intact.
