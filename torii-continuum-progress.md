@@ -1,5 +1,9 @@
 # Torii Continuum — Progress log
 
+## v0.2.220-alpha: the assistant can do multi-step jobs
+
+On a project page, Job hands a goal to a loop that plans, uses to-do and milestone tools, and keeps going until code confirms the result. The owner sets a sats limit, sees each step and can stop it. The project panel now redraws when the assistant changes something. Tested with simulated replies; no paid request was sent.
+
 ## v0.2.219-alpha: keep the proven route
 
 Reproduced the 52-minute gap and loss of a successful alternate with simulated payments. Persist an opaque recent success and use explicit provider minimums only within existing caps. No paid acceptance request.

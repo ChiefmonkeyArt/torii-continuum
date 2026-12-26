@@ -829,7 +829,12 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
    * provider serves (stale config, e.g. the retired deepseek-v3.2) degrades to
    * the cheapest available model — loudly — rather than dead-ending chat.
    */
-  async function chat({ skill = 'chat', messages, budget_ms = null, onDelta = null, telemetry = null }) {
+  async function chat({ skill = 'chat', messages, budget_ms = null, onDelta = null, telemetry = null, max_sats = null }) {
+    // Optional hard allowance for this whole call, every failover included
+    // (docs/adr-agent-loop.md). It can only lower the operator's limits.
+    const callCap = max_sats === null ? Infinity : Number.isFinite(max_sats) ? Math.max(0, max_sats) : 0;
+    const capReached = () => providerFailure(ERROR_CODES.SATS_CAP_REACHED,
+      'The next request could cost more than the sats left for this job. It was not sent.');
     if (!Array.isArray(messages) || messages.length === 0) {
       return providerFailure(ERROR_CODES.BAD_REQUEST, 'messages must be a non-empty array');
     }
@@ -896,7 +901,10 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
       // (offline / discovery-disabled operator) before failing closed. Not for
       // image turns: nothing says that endpoint's model can see.
       if (legacyEndpoint && !imageTurn) {
-        const attempt = await callOnceAt(legacyEndpoint, wanted, messages, satsFor(null, messages), sliceNow(), true, { onDelta, telemetry });
+        const legacySats = satsFor(null, messages);
+        if (legacySats > callCap) return capReached();
+        const attempt = await callOnceAt(legacyEndpoint, wanted, messages, legacySats, sliceNow(), true, { onDelta, telemetry });
+        attempt.sats_charged = attempt.ok ? attempt.sats_spent : legacySats;
         await appendCostLog(cfg, {
           at: new Date().toISOString(), skill, model: wanted,
           ok: attempt.ok,
@@ -924,7 +932,7 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
     // is bounded (each attempt is additionally clamped by satsFor).
     const satsTurnAllowance = estimateSats(cfg, 'chat') * candidates.length;
     let attempt = null;
-    let reservedSats = 0;
+    let reservedSats = 0, lastSats = 0;
     let alternateFor = null, declinedHost = null;
     for (const cand of candidates) {
       if (alternateFor !== null &&
@@ -941,6 +949,10 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
       const sats = Math.max(minimum,satsFor(cand.model, messages));
       // Reserve a total sats allowance for the whole turn: halt before the
       // accumulated reservations exceed the operator's monetary allowance.
+      if (reservedSats + sats > callCap) {
+        attempt = { ...capReached(), refund_pending: attempt?.refund_pending === true };
+        break;
+      }
       if (reservedSats + sats > satsTurnAllowance) {
         attempt = providerFailure(
           ERROR_CODES.BUDGET_EXHAUSTED,
@@ -956,6 +968,7 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
       const relay = onDelta ? (d) => { streamed = true; onDelta(d); } : null;
       attempt = await callOnceAt(cand.baseUrl, cand.model.id, messages, sats, sliceNow(), true,
         { onDelta: relay, telemetry, streamMs, mints: cand.mints });
+      lastSats = sats;
       if (attempt.ok) {
         health.ok(cand.baseUrl, cand.model.id);
         if (remember && cand.model.id===requested && !attempt.refund_pending) await routes.success(cand.baseUrl,cand.model.id);
@@ -991,6 +1004,10 @@ export function createRoutstr(cfg, wallet, log, deps = {}) {
         (attempt.retryable !== false && (!attempt.code || isRetryableCode(attempt.code)));
       if (!canContinue || streamed) break;
     }
+
+    // Upper bound on what this call cost: failed attempts count in full, even
+    // when a refund came back, so a caller's cap can never be under-counted.
+    if (attempt) attempt.sats_charged = reservedSats - (attempt.ok ? lastSats - attempt.sats_spent : 0);
 
     await appendCostLog(cfg, {
       at: new Date().toISOString(), skill,

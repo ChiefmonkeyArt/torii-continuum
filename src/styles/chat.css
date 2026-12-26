@@ -245,3 +245,34 @@
 .chat-timing summary { cursor: pointer; }
 .chat-timing[open] summary { margin-bottom: 6px; }
 .chat-timing summary:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 3px; }
+
+/* Job card (docs/adr-agent-loop.md). */
+.chat-job { overflow-y: auto; min-height: 0; padding: 10px 12px; font-size: 13px; line-height: 1.5;
+  border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); }
+.chat-job[hidden], .chat-job-btn[hidden] { display: none; }
+.chat-dock.collapsed:has(.chat-job:not([hidden])) { max-height: 46vh; }
+.chat-dock:has(.chat-job:not([hidden])) { max-height: min(70vh, 560px); }
+.chat-job-btn { flex: 0 0 auto; height: 40px; }
+.job-head, .job-row { display: flex; align-items: flex-start; gap: 10px; }
+.job-row { align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.job-text { flex: 1; min-width: 0; }
+.job-title { font-weight: 600; overflow-wrap: anywhere; }
+.job-state, .job-reason, .job-label { color: hsl(var(--muted-foreground)); }
+.job-state.done { color: hsl(var(--primary)); }
+.job-label { margin-top: 8px; }
+.job-answer { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-error { color: hsl(var(--warn)); }
+.job-cap { width: 76px; margin: 0 4px; padding: 6px 8px; font: inherit; color: inherit;
+  background: hsl(var(--background)); border: 1px solid hsl(var(--input)); border-radius: 8px; }
+.chat-job ul { list-style: none; margin: 4px 0 0; padding: 0; overflow-wrap: anywhere; }
+.job-checks .pass { color: hsl(var(--primary)); }
+.job-steps { margin-top: 8px; }
+.job-steps summary { cursor: pointer; }
+.job-steps .bad { color: hsl(var(--muted-foreground)); }
+.job-steps .bad::before { content: '✕ '; }
+/* The Job button narrows the box on phones: keep the hint to one line. */
+.chat-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) {
+  .chat-job-btn { padding: 0 8px; }
+  .chat-input::placeholder { font-size: 13px; }
+}

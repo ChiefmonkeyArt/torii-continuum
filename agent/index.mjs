@@ -33,6 +33,7 @@ import { createOllama } from './core/ollama.mjs';
 import { askQvac, localQuestion } from './lib/qvac-local.mjs';
 import { createModelRouter } from './core/model-router.mjs';
 import { createChatSkill } from './skills/chat.mjs';
+import { createAgentJobs } from './lib/agent-jobs.mjs';
 import { parseHistory } from './lib/chat-history.mjs';
 import { parseAttachments, attachmentNames } from './lib/chat-attachments.mjs';
 import { createChatTelemetry, createPreviewFilter, openChatStream } from './lib/chat-stream.mjs';
@@ -352,6 +353,9 @@ app.addHook('onClose', async () => { await teamAi?.stop(); });
 const routstrProvider = createRoutstrProvider(cfg, { log: app.log });
 const projectStore = deps.projectStore ?? createProjectStore({ secretStore, log: app.log });
 void projectStore.load().catch((e) => app.log.warn(`[projectstore] boot load failed: ${e.message}`));
+// Multi-step jobs (docs/adr-agent-loop.md). Owner only; one at a time.
+const agentJobs = deps.agentJobs ?? createAgentJobs({ router, projectStore, secretStore, audit, memory, log: app.log });
+app.addHook('onClose', async () => { agentJobs.close(); });
 
 // Disk-backed marker store for NWC-issued top-up invoices (v0.2.83-alpha). An
 // audit record only — the payment hash is validated hex before it is echoed into
@@ -1024,6 +1028,25 @@ app.post('/api/chat', { preHandler: requireAdmin, bodyLimit: 1024 * 1024 }, asyn
     return reply;
   }
 });
+
+// ── Jobs (docs/adr-agent-loop.md) ────────────────────────────
+// A job outlives nginx's 120 s limit, so it runs in the background and the
+// browser polls it. Starting one is the owner's consent to spend up to max_sats.
+app.post('/api/jobs', { preHandler: requireAdmin, config: rateLimitConfig(6, 'jobs_start') }, async (req, reply) => {
+  const { goal, project, max_sats } = req.body || {};
+  const r = await agentJobs.start({ goal, project, max_sats });
+  if (!r.ok) return reply.code(r.code === 'busy' ? 409 : 400).send({ error: r.reason, code: r.code });
+  return reply.code(202).send({ job: r.job });
+});
+app.get('/api/jobs', { preHandler: requireAdmin }, async () => ({ jobs: await agentJobs.list() }));
+app.get('/api/jobs/:id', { preHandler: requireAdmin }, async (req, reply) => {
+  const job = await agentJobs.get(req.params.id);
+  return job ? { job } : reply.code(404).send({ error: 'job not found' });
+});
+app.post('/api/jobs/:id/stop', { preHandler: requireAdmin }, async (req, reply) =>
+  (agentJobs.stop(req.params.id) ? { ok: true } : reply.code(409).send({ error: 'that job is not running' })));
+app.delete('/api/jobs/:id', { preHandler: requireAdmin }, async (req, reply) =>
+  (await agentJobs.remove(req.params.id) ? { ok: true } : reply.code(409).send({ error: 'job not found or still running' })));
 
 // ─────────────────────────────────────────────────────────────
 // Project-source routes (v0.2.47-alpha, CONT-KANBAN-SYNC) — admin-gated.

@@ -29,6 +29,13 @@ gates and non-custody boundary are in `docs/adr-coco-wallet-transition.md`.
 
 Living document. This will change as we learn.
 
+**Personal assistant that grows with its owner (proposed 2026-12-26):** Built on
+Continuum's own foundation, not Hermes. Order: multi-step jobs with code-tested
+results, then a learning loop whose lessons the owner approves and which must
+prove useful, then schedules, then a terminal and browser in an isolated sandbox.
+Learning can never raise its own spending limit or permissions, and memory belongs
+to the person, not the model. See `docs/adr-agent-loop.md`.
+
 **Team collaboration direction (proposed 2026-10-29):** Teams of up to 12
 people plus their clankers work from one owner-signed roster, projected to a
 Cordn (MLS) group for encrypted chat, a private ngit-grasp (GRASP-08) for code,
